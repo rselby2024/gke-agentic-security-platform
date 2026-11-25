@@ -62,7 +62,7 @@ Directories exist. Source, manifests, and Terraform modules are added as each pi
 ```text
 terraform/
   _shared/                shared Terraform inputs and conventions
-  01-foundation/          VPC, GKE Autopilot, identity, Private Google Access
+  01-foundation/          private VPC, Private Google Access, Autopilot cluster
   02-messaging/           Pub/Sub topics and dead-letter queues
   03-security-sources/    Falco, Trivy, and Prowler infrastructure
   05-remediation/         KMS, approval, and execution-plane infrastructure
@@ -87,6 +87,21 @@ scripts/
 .github/
 ```
 
+## Foundation
+
+`terraform/01-foundation` is the first stack. State stays on the machine that runs Terraform. Copy `terraform.tfvars.example` to `terraform.tfvars`, then run `terraform init` and `terraform plan` from that directory. Apply uses Application Default Credentials and creates a billable Autopilot cluster.
+
+The stack builds:
+
+- VPC `agentic-security-vpc`, subnet `10.0.0.0/20`, pod range `10.4.0.0/14`, service range `10.8.0.0/20`, Private Google Access, and subnet flow logs.
+- Cloud Router and egress-only Cloud NAT.
+- Private DNS for `googleapis.com`, `gcr.io`, and `pkg.dev`, pointed at `199.36.153.8/30` (`private.googleapis.com`).
+- Egress allow for that VIP, for `34.126.0.0/18` (Google APIs that connect directly), and for the control plane on tcp/443. Remaining ingress and egress to `0.0.0.0/0` are denied at the lowest priority, so GKE-managed rules still match first.
+- DNS query logging.
+- A regional private Autopilot cluster with Workload Identity and a private control-plane endpoint. Autopilot runs Dataplane V2. The endpoint accepts traffic from the node subnet and the pod range.
+
+`kubectl` from a laptop needs a later path onto the VPC. Cluster deletion protection is on. Set `deletion_protection` to false before a destroy.
+
 ## Status
 
-Scaffold only. No Terraform, application code, manifests, or schemas have been written yet.
+Foundation Terraform is written and has not been applied. Pub/Sub, KMS, Firestore, Secret Manager, BigQuery, Artifact Registry, application code, manifests, and schemas are still unwritten.
