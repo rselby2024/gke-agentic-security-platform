@@ -63,7 +63,7 @@ Directories exist. Source, manifests, and Terraform modules are added as each pi
 terraform/
   _shared/                shared Terraform inputs and conventions
   01-foundation/          private VPC, Private Google Access, Autopilot cluster
-  02-messaging/           Pub/Sub topics and dead-letter queues
+  02-messaging/           8 Pub/Sub topics, 8 dead-letter topics, pull subscriptions
   03-security-sources/    Falco, Trivy, and Prowler infrastructure
   05-remediation/         KMS, approval, and execution-plane infrastructure
 src/                      agent and service code
@@ -102,6 +102,18 @@ The stack builds:
 
 `kubectl` from a laptop needs a later path onto the VPC. Cluster deletion protection is on. Set `deletion_protection` to false before a destroy.
 
+## Messaging
+
+`terraform/02-messaging` is the event bus. It has its own local state and does not apply the cluster. Copy `terraform.tfvars.example` to `terraform.tfvars`, then run `terraform init` and `terraform plan` from that directory.
+
+The stack builds eight primary topics and a dead-letter topic for each:
+
+`raw-security-events`, `security-findings`, `observed-findings`, `analyzed-incidents`, `approval-requests`, `approval-decisions`, `governance-decisions`, and `incident-reports`.
+
+Each primary topic has a pull subscription that dead-letters after 5 attempts. Each dead-letter topic has its own pull subscription. Subscriptions do not expire while the agents are still unbuilt. Messages are stored in the same region as the foundation cluster. Ordering is enabled only on `approval-requests`, `approval-decisions`, and `governance-decisions`. Publishers to those three topics must set an ordering key.
+
+The Pub/Sub service agent can publish to the dead-letter topics and acknowledge the primary subscriptions. Workload Identity for the agents is not granted here.
+
 ## Status
 
-Foundation Terraform is written and has not been applied. Pub/Sub, KMS, Firestore, Secret Manager, BigQuery, Artifact Registry, application code, manifests, and schemas are still unwritten.
+Foundation and messaging Terraform are written and have not been applied. KMS, Firestore, Secret Manager, BigQuery, Artifact Registry, application code, manifests, and schemas are still unwritten.
