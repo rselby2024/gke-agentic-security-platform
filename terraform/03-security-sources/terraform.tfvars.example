@@ -1,0 +1,4 @@
+project_id = "your-gcp-project-id"
+region     = "us-central1"
+
+enable_scc_notifications = false
