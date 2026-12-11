@@ -64,7 +64,7 @@ terraform/
   _shared/                shared Terraform inputs and conventions
   01-foundation/          private VPC, Private Google Access, Autopilot cluster
   02-messaging/           Pub/Sub topics and dead-letter queues
-  03-security-sources/    Falco, Trivy, and Prowler infrastructure
+  03-security-sources/    scanner identities, logging sink, optional SCC export
   05-remediation/         KMS, approval, and execution-plane infrastructure
 src/                      agent and service code
   event-aggregator/ observer/ correlation/ ir-analyst/
@@ -102,6 +102,21 @@ The stack builds:
 
 `kubectl` from a laptop needs a later path onto the VPC. Cluster deletion protection is on. Set `deletion_protection` to false before a destroy.
 
+## Security sources
+
+`terraform/03-security-sources` is the cloud identity for Falco, Trivy, and Prowler. Apply the messaging stack first so the `raw-security-events` topic exists. This stack has its own local state and does not create that topic.
+
+The stack builds:
+
+- Service accounts `agentic-security-falco`, `agentic-security-trivy`, and `agentic-security-prowler`.
+- Workload Identity for `falco/falco`, `security/trivy`, and `security/prowler`.
+- Publisher permission on `raw-security-events` only. No service account keys are created.
+- Read-only project roles for Prowler: `roles/viewer`, `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageConsumer`, `roles/cloudasset.viewer`, and a custom role for `storage.buckets.getIamPolicy`.
+- A Cloud Logging sink for Admin Activity, System Event, GKE cluster warnings, and warning-or-higher container logs from the platform namespaces.
+- Security Command Center export, off unless `enable_scc_notifications` is true.
+
+Scanner manifests are not in this stack. The foundation egress policy still blocks pulls from public registries.
+
 ## Status
 
-Foundation Terraform is written and has not been applied. Pub/Sub, KMS, Firestore, Secret Manager, BigQuery, Artifact Registry, application code, manifests, and schemas are still unwritten.
+Foundation and security-source Terraform are written and have not been applied. The Pub/Sub bus is on a separate branch. KMS, Firestore, Secret Manager, BigQuery, Artifact Registry, application code, manifests, and schemas are still unwritten.
